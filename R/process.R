@@ -10,6 +10,91 @@ get_function <- function(name, path, group="") {
 }
 
 
+.functions_mtimes <- function(path) {
+	base <- file.path(path, "scripts")
+	ff <- list.files(base, pattern="^_functions\\.R$", full.names=TRUE, recursive=TRUE)
+	ff <- ff[!grepl(.carob_skip_script_re, ff)]
+	if (length(ff) == 0) {
+		return(structure(as.POSIXct(character(0)), names=character(0)))
+	}
+	dirs <- normalizePath(dirname(ff), winslash="/", mustWork=FALSE)
+	bdir <- normalizePath(base, winslash="/", mustWork=FALSE)
+	grps <- ifelse(dirs == bdir, "", substr(dirs, nchar(bdir) + 2L, nchar(dirs)))
+	mtimes <- file.mtime(ff)
+	names(mtimes) <- grps
+	mtimes
+}
+
+
+.script_function_groups <- function(f, script_group, stale_groups=NULL) {
+	txt <- tryCatch(readLines(f, warn=FALSE), error=function(e) character(0))
+	if (!any(grepl("get_function\\s*\\(", txt))) {
+		return(character(0))
+	}
+	if (!is.null(stale_groups) && !(script_group %in% stale_groups) && !("" %in% stale_groups)) {
+		pat <- paste0("[\"'](", paste(stale_groups, collapse="|"), ")[\"']")
+		if (!any(grepl(pat, txt))) {
+			return(character(0))
+		}
+	}
+	parsed <- tryCatch(parse(text=txt, keep.source=FALSE), error=function(e) NULL)
+	if (is.null(parsed)) {
+		return(script_group)
+	}
+	groups <- character(0)
+	walk <- function(expr) {
+		if (!is.call(expr) && !is.expression(expr)) return()
+		if (is.call(expr)) {
+			fn <- expr[[1]]
+			is_gf <- identical(fn, as.name("get_function")) ||
+				(is.call(fn) &&
+				 (identical(fn[[1]], as.name("::")) || identical(fn[[1]], as.name(":::"))) &&
+				 identical(fn[[2]], as.name("carobiner")) &&
+				 identical(fn[[3]], as.name("get_function")))
+			if (is_gf) {
+				mc <- tryCatch(match.call(get_function, expr), error=function(e) NULL)
+				if (!is.null(mc)) {
+					grp <- mc$group
+					if (is.null(grp)) {
+						groups <<- c(groups, "")
+					} else if (is.character(grp) && length(grp) == 1) {
+						groups <<- c(groups, grp)
+					} else {
+						groups <<- c(groups, script_group)
+					}
+				}
+			}
+		}
+		for (i in seq_along(expr)) {
+			walk(expr[[i]])
+		}
+	}
+	walk(parsed)
+	unique(groups)
+}
+
+
+.functions_updated <- function(have, path) {
+	n <- nrow(have)
+	out <- rep(FALSE, n)
+	if (n == 0) return(out)
+	fm <- .functions_mtimes(path)
+	if (length(fm) == 0) return(out)
+	max_fm <- max(fm, na.rm=TRUE)
+	cand <- which(!is.na(have$data) & !is.na(have$csvtime) & !is.na(have$Rtime) &
+		(have$Rtime <= have$csvtime) & (have$csvtime < max_fm))
+	for (i in cand) {
+		stale_groups <- names(fm)[!is.na(fm) & (fm > have$csvtime[i])]
+		grps <- .script_function_groups(have$Rfile[i], have$group[i], stale_groups=stale_groups)
+		if (length(grps) == 0) next
+		if (any(grps %in% stale_groups)) {
+			out[i] <- TRUE
+		}
+	}
+	out
+}
+
+
 sort_by_terms <- function(x, type, group, keep_extra=FALSE) {
 	if (is.null(x)) return(x)
 	if (type == "metadata") {
@@ -391,7 +476,11 @@ process_carob <- function(path, group="", quiet=FALSE, check=NULL, cache=TRUE, p
 			have <- have[-noscript, ,drop=FALSE]
 		}
 		
-		keep <- which(is.na(have$data) | (have$Rtime > have$csvtime))
+		fun_stale <- .functions_updated(have, path)
+		keep <- which(is.na(have$data) | (have$Rtime > have$csvtime) | fun_stale)
+		if (!quiet && any(fun_stale)) {
+			message(paste("  re-running", sum(fun_stale), "script(s) due to updated _functions.R"))
+		}
 		ffR <- have$Rfile[keep]
 		
 		if (length(ffR) == 0) {

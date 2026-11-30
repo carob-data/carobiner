@@ -36,7 +36,7 @@ make_carob(path, group="", quiet=FALSE, check="all", report=FALSE, combine=FALSE
   \item{quiet}{logical. Be quiet?}
   \item{check}{character. "none" to do no checking; "nogeo" to not check coordinates. "all" and all other values to do all checks}
   \item{combine}{logical. Should the compiled group files also be combined into a single zip file?}
-  \item{cache}{logical. If \code{TRUE}, datasets are only recompiled if the R script has changed after the last compilation}
+  \item{cache}{logical. If \code{TRUE}, datasets are only recompiled if the R script (or a \code{_functions.R} file it uses via \code{\link{get_function}}) has changed after the last compilation}
   \item{report}{logical. Should a html report be created for the datasets?}
   \item{split_license}{logical. Make a separate aggregation for data with a CC license?}
   \item{excel}{logical. Also write the results into an excel file?}
