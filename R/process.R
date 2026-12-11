@@ -479,7 +479,9 @@ process_carob <- function(path, group="", quiet=FALSE, check=NULL, cache=TRUE, p
 		fun_stale <- .functions_updated(have, path)
 		keep <- which(is.na(have$data) | (have$Rtime > have$csvtime) | fun_stale)
 		if (!quiet && any(fun_stale)) {
-			message(paste("  re-running", sum(fun_stale), "script(s) due to updated _functions.R"))
+			fg <- table(have$group[fun_stale])
+			gtxt <- if (length(fg) == 1) names(fg) else paste(names(fg), fg, sep=": ", collapse=", ")
+			message(paste0("  re-running ", sum(fun_stale), " script(s) due to updated _functions.R (", gtxt, ")"))
 		}
 		ffR <- have$Rfile[keep]
 		
