@@ -212,15 +212,22 @@ dms_to_dd <- function(d, m=0, s=0, hem=NULL, default_hem=NULL) {
 			z <- x[i]
 			if (is.na(z) || !nzchar(z)) next
 			z <- toupper(z)
+			z <- gsub("([0-9])\\s*[\u00B0\u00BA]", "\\1 ", z)
+			z <- gsub("([0-9])O", "\\1 ", z)
 			z <- gsub("[\u2032\u2019]", "'", z)
 			z <- gsub("[\u2033\u201C\u201D]", "\"", z)
-			hm <- regmatches(z, regexpr("[NSEW]", z))
-			h <- if (length(hm) == 1L && nzchar(hm)) hm else NA_character_
-			h_all[i] <- h
-			neg <- grepl("^-", z)
+			if (grepl("\\bNA\\b", z)) next
+			z <- gsub("\\bNORTH\\b", "N", z)
+			z <- gsub("\\bSOUTH\\b", "S", z)
+			z <- gsub("\\bEAST\\b", "E", z)
+			z <- gsub("\\bWEST\\b", "W", z)
 			ms <- gregexpr("[0-9]+(?:\\.[0-9]+)?", z)
 			nums <- as.numeric(regmatches(z, ms)[[1]])
 			if (length(nums) == 0L || length(nums) > 3L || any(is.na(nums))) next
+			hm <- regmatches(z, regexpr("(?<![A-Z])[NSEW](?![A-Z])", z, perl=TRUE))
+			h <- if (length(hm) == 1L && nzchar(hm)) hm else NA_character_
+			h_all[i] <- h
+			neg <- grepl("^-", z)
 			deg <- nums[1]
 			min <- if (length(nums) >= 2L) nums[2] else 0
 			sec <- if (length(nums) >= 3L) nums[3] else 0
@@ -243,7 +250,10 @@ dms_to_dd <- function(d, m=0, s=0, hem=NULL, default_hem=NULL) {
 	clean_num <- function(v) {
 		if (is.numeric(v)) return(as.numeric(v))
 		v <- trimws(as.character(v))
-		v[v %in% c("", ".", "NA", "na")] <- NA_character_
+		v[v %in% c("", ".", "-", "- - -", "NA", "na")] <- NA_character_
+		v <- gsub("[oO\u00B0\u00BA'\u2032\u2019\"\u2033\u201C\u201D]+$", "", v)
+		v <- trimws(v)
+		v[v == ""] <- NA_character_
 		as.numeric(v)
 	}
 	dn <- clean_num(d)
@@ -256,7 +266,7 @@ dms_to_dd <- function(d, m=0, s=0, hem=NULL, default_hem=NULL) {
 	dec <- abs(dn) + mn / 60 + sn / 3600
 	if (!is.null(hem)) {
 		h <- toupper(trimws(as.character(hem)))
-		h[h %in% c("", ".", "NA")] <- NA_character_
+		h[h %in% c("", ".", "-", "- - -", "NA")] <- NA_character_
 		h <- validate_hem(h, default_hem)
 		miss <- is.na(h) & !is.na(dec)
 		if (any(miss)) {
