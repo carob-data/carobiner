@@ -49,7 +49,7 @@
 }
 
 
-write_files <- function(path=NULL, metadata, wide, long=NULL, wth=NULL, var_meta=NULL, options=NULL) {
+write_files <- function(path=NULL, metadata, wide, long=NULL, wth=NULL, var_meta=NULL, issues=NULL, notes=NULL, options=NULL) {
 
 	group <- metadata$carob_group
 #	if (length(group) == 0 || is.na(group)) group <- metadata$group
