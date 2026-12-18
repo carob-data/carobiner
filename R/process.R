@@ -95,6 +95,15 @@ get_function <- function(name, path, group="") {
 }
 
 
+.drop_all_na <- function(x) {
+	if (is.null(x) || !is.data.frame(x) || nrow(x) == 0) return(x)
+	keep <- vapply(x, function(col) {
+		if (is.character(col)) any(!is.na(col) & nzchar(trimws(col))) else any(!is.na(col))
+	}, logical(1))
+	x[, keep, drop=FALSE]
+}
+
+
 sort_by_terms <- function(x, type, group, keep_extra=FALSE) {
 	if (is.null(x)) return(x)
 	if (type == "metadata") {
@@ -281,13 +290,13 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 		x[is.na(x)] <- ""
 		x[] <- sapply(x, function(i) gsub("\n", " ", i))
 		x[] <- sapply(x, function(i) gsub("\t", " ", i))
-		y <- sort_by_terms(.binder(ff[!(mi|li)]), "records", grp)
+		y <- .drop_all_na(sort_by_terms(.binder(ff[!(mi|li)]), "records", grp))
 # should be dealt with in source file
 #		if ("reference" %in% colnames(y)) {
 #			y$reference <- gsub("\n", " ", y$reference)
 #			y$reference <- gsub("\t", " ", y$reference)
 #		}
-		z <- sort_by_terms(.binder(ff[li]), "records", grp)
+		z <- .drop_all_na(sort_by_terms(.binder(ff[li]), "records", grp))
 		
 		wf <- list.files(file.path(path, "data", "messages", grp), full.names=TRUE)
 		if (length(wf) > 0) {
@@ -306,7 +315,7 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 		data.table::fwrite(gterms, outft, row.names=FALSE)
 		if (split_license) {
 			xx <- x[grepl("CC|ETALAB", x[,"license"]), ]
-			yy <- y[y$dataset_id %in% xx[, "dataset_id"], ]
+			yy <- .drop_all_na(y[y$dataset_id %in% xx[, "dataset_id"], ])
 
 			if (have_warnings) wwrn <- wrn[wrn$dataset_id %in% xx[, "dataset_id"], ]
 			if (nrow(xx) > 0) {
@@ -319,7 +328,7 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 				if (have_warnings) data.table::fwrite(wwrn, outwf, row.names=FALSE)
 				
 				if (length(z) > 0) {
-					zz <- z[z$dataset_id %in% xx[, "dataset_id"], ]
+					zz <- .drop_all_na(z[z$dataset_id %in% xx[, "dataset_id"], ])
 					if (nrow(zz) > 0) {
 						outlf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_long-cc.csv"))
 						data.table::fwrite(zz, outlf, row.names=FALSE)
