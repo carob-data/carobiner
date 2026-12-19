@@ -107,7 +107,7 @@ get_function <- function(name, path, group="") {
 sort_by_terms <- function(x, type, group, keep_extra=FALSE) {
 	if (is.null(x)) return(x)
 	if (type == "metadata") {
-		trms <- vocal::accepted_variables(c("metadata", "carob-metadata"))$name
+		trms <- get_metadata_terms()$name
 		trms <- c(trms, "crops", "countries")
 	} else if (type == "weather") {
 		# Match check_weather(): keep general/location/soil terms (date, time, geo, soil_temp, etc.)
@@ -308,8 +308,12 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 		
 		#gvars <- get_groupvars(grp)
 		#
-		gterms <- vocal::accepted_variables()
-		gterms <- gterms[, c("name", "type", "unit", "description")]
+		gterms <- vocal::accepted_variables()[, c("name", "type", "unit", "description")]
+		cm <- get_carob_metadata_terms()
+		if (!is.null(cm) && nrow(cm) > 0) {
+			cm <- cm[!(cm$name %in% gterms$name), c("name", "type", "unit", "description"), drop=FALSE]
+			gterms <- rbind(gterms, cm)
+		}
 
 #		utils::write.csv(gterms, outft, row.names=FALSE)
 		data.table::fwrite(gterms, outft, row.names=FALSE)
@@ -552,6 +556,9 @@ process_carob <- function(path, group="", quiet=FALSE, check=NULL, cache=TRUE, p
 
 
 make_carob <- function(path, group="", quiet=FALSE, check="all", report=FALSE, combine=FALSE, cache=TRUE, purge=FALSE, ...) {
+
+	stopifnot(check_carobiner_version(path))
+
 	get_packages(group)
 	message(" === process ==="); utils::flush.console()
 	process_carob(path, group=group, quiet=quiet, check=check, cache=cache, purge=purge)

@@ -248,7 +248,7 @@ check_soil <- function(x, answ) {
 
 
 check_metadata <- function(x, answ) {
-	trms <- vocal::accepted_variables(c("metadata", "carob-metadata"))
+	trms <- get_metadata_terms()
 	answ <- check_combined(x, trms, answ)
 	if ("uri" %in% names(x) && any(grepl("http", x$uri))) {
 		answ[nrow(answ)+1, ] <- c("uri", "http in uri")
@@ -359,6 +359,50 @@ carob_vocabulary <- function(x=NULL, save=FALSE, add=TRUE, reset=FALSE) {
 		}
 		invisible(NULL)
 	}
+}
+
+
+# Called from .onLoad
+load_carob_metadata <- function() {
+	f <- system.file("terms/carob-metadata.csv", package="carobiner")
+	if (!nzchar(f) || !file.exists(f)) {
+		.carob_environment$carob_metadata <- NULL
+		return(invisible(NULL))
+	}
+	x <- try(utils::read.csv(f, stringsAsFactors=FALSE, na.strings="",
+		colClasses=c(name="character", type="character", unit="character",
+			vocabulary="character", multiple_allowed="character",
+			valid_min="numeric", valid_max="numeric",
+			description="character", notes="character", obo="character")), silent=TRUE)
+	if (inherits(x, "try-error")) {
+		x <- NULL
+	} else {
+		x$vocabulary[is.na(x$vocabulary)] <- ""
+		x$group <- "carob-metadata"
+		x$keep <- NA_character_
+		x <- x[, c("group", "name", "type", "unit", "vocabulary", "multiple_allowed",
+			"valid_min", "valid_max", "description", "notes", "obo", "keep")]
+	}
+	.carob_environment$carob_metadata <- x
+	invisible(x)
+}
+
+get_carob_metadata_terms <- function() {
+	cm <- .carob_environment$carob_metadata
+	if (is.null(cm)) cm <- load_carob_metadata()
+	cm
+}
+
+get_metadata_terms <- function() {
+	trms <- vocal::accepted_variables("metadata")
+	cm <- get_carob_metadata_terms()
+	if (!is.null(cm) && nrow(cm) > 0) {
+		cm <- cm[!(cm$name %in% trms$name), , drop=FALSE]
+		for (col in setdiff(names(trms), names(cm))) cm[[col]] <- NA
+		for (col in setdiff(names(cm), names(trms))) trms[[col]] <- NA
+		trms <- rbind(trms, cm[, names(trms), drop=FALSE])
+	}
+	trms
 }
 
 
