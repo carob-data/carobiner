@@ -46,13 +46,32 @@ fqc <- gsub("clean", "evaluation", f)
 d <- read.csv(f) 
 m <- read.csv(gsub(".csv$", "_meta.csv", f))
 license <- trimws(gsub("license", "", m$license))
+have_msg <- FALSE
+have_issues <- FALSE
+have_notes <- FALSE
+warnings <- "The standardization script does not emit non-compliance warnings."
+issuestxt <- ""
+notestxt <- ""
 if (file.exists(fmsg)) {
-  have_msg <- TRUE
-  msg <- read.csv(fmsg)
-  warnings <- "The standardization script emits the following non-compliance warnings."
-} else {
-  have_msg <- FALSE
-  warnings <- "The standardization script does not emit non-compliance warnings."
+  all_msg <- read.csv(fmsg, stringsAsFactors = FALSE)
+  msg <- all_msg[!(all_msg$check %in% c("issue", "note")), c("check", "msg"), drop = FALSE]
+  rownames(msg) <- NULL
+  if (nrow(msg) > 0) {
+    have_msg <- TRUE
+    warnings <- "The standardization script emits the following non-compliance warnings."
+  }
+  iss <- all_msg[all_msg$check == "issue", "msg", drop = FALSE]
+  rownames(iss) <- NULL
+  if (nrow(iss) > 0) {
+    have_issues <- TRUE
+    issuestxt <- "The following unresolved issues were noted for this dataset."
+  }
+  nts <- all_msg[all_msg$check == "note", "msg", drop = FALSE]
+  rownames(nts) <- NULL
+  if (nrow(nts) > 0) {
+    have_notes <- TRUE
+    notestxt <- "The following notes were recorded for this dataset."
+  }
 }
 
 if (file.exists(fqc)) {
@@ -178,9 +197,26 @@ if (nrow(locs) > 0) {
 
 ```{r msg, include=have_msg}
 if (have_msg) {
-  msg <- msg[,c("check", "msg")]
   names(msg) <- c("type", "message")
   ktab(msg, "")
+}
+```
+
+`r issuestxt`
+
+```{r issues, include=have_issues}
+if (have_issues) {
+  names(iss) <- "issues"
+  ktab(iss, "")
+}
+```
+
+`r notestxt`
+
+```{r notes, include=have_notes}
+if (have_notes) {
+  names(nts) <- "notes"
+  ktab(nts, "")
 }
 ```
 

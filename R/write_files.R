@@ -49,6 +49,19 @@
 }
 
 
+.parse_notes_issues <- function(x, label) {
+	if (is.null(x) || length(x) == 0L) return(NULL)
+	x <- as.character(x)
+	x <- x[!is.na(x)]
+	if (length(x) == 0L) return(NULL)
+	lines <- unlist(strsplit(x, "\r?\n"))
+	lines <- trimws(lines)
+	lines <- lines[nzchar(lines)]
+	if (length(lines) == 0L) return(NULL)
+	data.frame(check = label, msg = lines, stringsAsFactors = FALSE)
+}
+
+
 write_files <- function(path=NULL, metadata, wide, long=NULL, wth=NULL, var_meta=NULL, issues=NULL, notes=NULL, options=NULL) {
 
 	group <- metadata$carob_group
@@ -117,11 +130,12 @@ write_files <- function(path=NULL, metadata, wide, long=NULL, wth=NULL, var_meta
 			answ <- check_pubs(metadata, path, answ)
 		}
 
+		cc <- metadata$carob_contributor
+		if (is.null(cc) || length(cc) == 0L) cc <- NA_character_
+
 		if (nrow(answ) > 0) {
 			answ$group <- group
 			answ$dataset_id <- cleanuri
-			cc <- metadata$carob_contributor
-			if (is.null(cc) || length(cc) == 0L) cc <- NA_character_
 			answ$contributor <- cc
 
 			fign <- file.path(path, "scripts", group, "ignore.csv")
@@ -131,19 +145,35 @@ write_files <- function(path=NULL, metadata, wide, long=NULL, wth=NULL, var_meta
 				ans <- apply(answ, 1, function(i) paste(i, collapse="#"))
 				m <- stats::na.omit(match(ign, ans))
 				if (length(m)  > 0) {
-					answ <- answ[-m, ]
+					answ <- answ[-m, , drop=FALSE]
 				}
 			}
 			if (nrow(answ) > 0) {
-				if (!unpublished) {
-					data.table::fwrite(answ, fmsg, row.names=FALSE)
-				}
 				for (i in 1:nrow(answ)) {
 					message(paste0("    ", answ$check[i], ": ", answ$msg[i]))
 				}
 				message(paste("    contributor:", metadata$carob_contributor))
 			}
-		} 
+		}
+
+		extra <- rbind(
+			.parse_notes_issues(issues, "issue"),
+			.parse_notes_issues(notes, "note")
+		)
+		if (!is.null(extra) && nrow(extra) > 0) {
+			extra$group <- group
+			extra$dataset_id <- cleanuri
+			extra$contributor <- cc
+			if (nrow(answ) > 0) {
+				answ <- rbind(answ, extra)
+			} else {
+				answ <- extra
+			}
+		}
+
+		if (!unpublished && nrow(answ) > 0) {
+			data.table::fwrite(answ, fmsg, row.names=FALSE)
+		}
 	}
 
 	if (is.null(wide$record_id) && (nrow(wide) > 0)) {

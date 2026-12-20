@@ -283,20 +283,24 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 
 		print(grp)
 
-		mi <- grepl("_meta.csv$", ff)
-		li <- grepl("_long.csv$", ff)
+		mi <- grepl("_meta\\.csv$", ff)
+		li <- grepl("_long\\.csv$", ff)
+		wi <- grepl("_wth\\.csv$", ff)
+		vi <- grepl("_meta_variable\\.csv$", ff)
 		# drop variables that are not in the vocabulary (kept in individual clean files)
 		x <- sort_by_terms(.binder(ff[mi]), "metadata", grp)
 		x[is.na(x)] <- ""
 		x[] <- sapply(x, function(i) gsub("\n", " ", i))
 		x[] <- sapply(x, function(i) gsub("\t", " ", i))
-		y <- .drop_all_na(sort_by_terms(.binder(ff[!(mi|li)]), "records", grp))
+		y <- .drop_all_na(sort_by_terms(.binder(ff[!(mi | li | wi | vi)]), "records", grp))
 # should be dealt with in source file
 #		if ("reference" %in% colnames(y)) {
 #			y$reference <- gsub("\n", " ", y$reference)
 #			y$reference <- gsub("\t", " ", y$reference)
 #		}
-		z <- .drop_all_na(sort_by_terms(.binder(ff[li]), "records", grp))
+		z <- if (any(li)) .drop_all_na(sort_by_terms(.binder(ff[li]), "records", grp)) else NULL
+		w <- if (any(wi)) .drop_all_na(sort_by_terms(.binder(ff[wi]), "weather", grp)) else NULL
+		v <- if (any(vi)) .drop_all_na(sort_by_terms(.binder(ff[vi]), "soil", grp, keep_extra=TRUE)) else NULL
 		
 		wf <- list.files(file.path(path, "data", "messages", grp), full.names=TRUE)
 		if (length(wf) > 0) {
@@ -328,24 +332,41 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 				data.table::fwrite(xx, outmf, row.names=FALSE)
 				outff <- file.path(path, "data", "compiled", paste0("carob", wgroup, "-cc.csv"))
 				data.table::fwrite(yy, outff, row.names=FALSE)
-				outwf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_warnings-cc.csv"))
-				if (have_warnings) data.table::fwrite(wwrn, outwf, row.names=FALSE)
+				if (have_warnings) {
+					outwf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_warnings-cc.csv"))
+					data.table::fwrite(wwrn, outwf, row.names=FALSE)
+				} else {
+					outwf <- NULL
+				}
 				
-				if (length(z) > 0) {
+				outlf <- NULL
+				if (!is.null(z) && nrow(z) > 0) {
 					zz <- .drop_all_na(z[z$dataset_id %in% xx[, "dataset_id"], ])
 					if (nrow(zz) > 0) {
 						outlf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_long-cc.csv"))
 						data.table::fwrite(zz, outlf, row.names=FALSE)
-					} else {
-						outlf <- NULL
 					}
-				} else {
-					outlf <- NULL
+				}
+				outwthf <- NULL
+				if (!is.null(w) && nrow(w) > 0) {
+					ww <- .drop_all_na(w[w$dataset_id %in% xx[, "dataset_id"], ])
+					if (nrow(ww) > 0) {
+						outwthf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_wth-cc.csv"))
+						data.table::fwrite(ww, outwthf, row.names=FALSE)
+					}
+				}
+				outvf <- NULL
+				if (!is.null(v) && nrow(v) > 0) {
+					vv <- .drop_all_na(v[v$dataset_id %in% xx[, "dataset_id"], ])
+					if (nrow(vv) > 0) {
+						outvf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_meta_variable-cc.csv"))
+						data.table::fwrite(vv, outvf, row.names=FALSE)
+					}
 				}
 				if (zip) {
 					fzip <- gsub(".csv$", ".zip", outff)
 					if (file.exists(fzip)) file.remove(fzip)
-					utils::zip(fzip, c(outft, outmf, outff, outlf, outwf), zipflags, zip=pzip)
+					utils::zip(fzip, c(outft, outmf, outff, outlf, outwthf, outvf, outwf), zipflags, zip=pzip)
 				} 
 				if (excel && (nrow(yy) < 1e6)) {
 					fxls <- gsub(".csv$", ".xlsx", outff)
@@ -361,21 +382,35 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 		if (have_warnings) {
 			outwf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_warnings.csv"))
 			data.table::fwrite(wrn, outwf, row.names=FALSE)
+		} else {
+			outwf <- NULL
 		}
 		outmf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_metadata.csv"))
 		data.table::fwrite(x, outmf, row.names=FALSE)
 		outff <- file.path(path, "data", "compiled", paste0("carob", wgroup, ".csv"))
 		data.table::fwrite(y, outff, row.names=FALSE)
-		if (length(z) > 0) {
+		if (!is.null(z) && nrow(z) > 0) {
 			outlf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_long.csv"))
 			data.table::fwrite(z, outlf, row.names=FALSE)
 		} else {
 			outlf <- NULL
 		}
+		if (!is.null(w) && nrow(w) > 0) {
+			outwthf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_wth.csv"))
+			data.table::fwrite(w, outwthf, row.names=FALSE)
+		} else {
+			outwthf <- NULL
+		}
+		if (!is.null(v) && nrow(v) > 0) {
+			outvf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_meta_variable.csv"))
+			data.table::fwrite(v, outvf, row.names=FALSE)
+		} else {
+			outvf <- NULL
+		}
 		if (zip) {
 			fzip <- gsub(".csv$", ".zip", outff)
 			if (file.exists(fzip)) file.remove(fzip)
-			utils::zip(fzip, c(outft, outmf, outff, outlf, outwf), flags=zipflags, zip=pzip)
+			utils::zip(fzip, c(outft, outmf, outff, outlf, outwthf, outvf, outwf), flags=zipflags, zip=pzip)
 		}
 		if (excel && (nrow(y) < 1e6)) {
 			fxls <- gsub(".csv$", ".xlsx", outff)
