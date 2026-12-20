@@ -49,29 +49,31 @@ update_todo <- function(path) {
 	done <- gsub(" ", "", done)
 	id <- gsub(" ", "", id)
 
-	fpr <- file.path(path, "misc", "todo", "last_pr.txt")
-	last_pr <- 0
-	if (file.exists(fpr)) {
-		last_pr <- suppressWarnings(as.integer(readLines(fpr, n=1, warn=FALSE)[1]))
-		if (is.na(last_pr)) last_pr <- 0
-	}
-
-	# The same removal runs on GitHub Actions when a pull request is opened
-	# (.github/workflows/todo-list.yml). This pass covers a checkout that
-	# has not picked up that commit yet.
-	pr <- character()
-	out <- try(.github_open_pr_ids(last_pr=last_pr), silent=TRUE)
-	if (!inherits(out, "try-error")) {
-		pr <- out$ids
-		if (out$last_pr > last_pr) {
-			writeLines(as.character(out$last_pr), fpr)
-		}
-	}
-
-	i <- which(id %in% unique(c(done, pr)))
+	# Remove only datasets that already have a completed/rejected script on disk.
+	# Datasets with an open pull request stay in to-do.csv with PR = TRUE so
+	# they are hidden on the website but automatically reappear if the PR is closed.
+	i <- which(id %in% done)
 	changed <- length(i) > 0
 	if (changed) {
-		todo <- todo[-i,]
+		todo <- todo[-i, , drop=FALSE]
+		id <- id[-i]
+	}
+
+	old_pr <- todo$PR
+	if (is.null(old_pr)) {
+		todo$PR <- rep(FALSE, nrow(todo))
+		changed <- TRUE
+	} else {
+		todo$PR <- !is.na(old_pr) & toupper(trimws(as.character(old_pr))) == "TRUE"
+	}
+
+	out <- try(.github_open_pr_ids(last_pr=0), silent=TRUE)
+	if (!inherits(out, "try-error") && isTRUE(out$ok)) {
+		new_pr <- id %in% out$ids
+		if (!identical(todo$PR, new_pr)) {
+			todo$PR <- new_pr
+			changed <- TRUE
+		}
 	}
 
 	if (!is.null(todo$script)) {
@@ -83,6 +85,11 @@ update_todo <- function(path) {
 		}
 		todo$difficulty <- as.integer(dif)
 		if (is.null(old) || !identical(as.integer(old), todo$difficulty)) changed <- TRUE
+	}
+
+	# Keep PR as the last column so update_todo.py edits stay minimal
+	if ("PR" %in% names(todo)) {
+		todo <- todo[, c(setdiff(names(todo), "PR"), "PR"), drop=FALSE]
 	}
 
 	if (changed) {

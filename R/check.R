@@ -202,17 +202,21 @@ check_treatments <- function(answ, treatment, exp_type, vars, records, type) {
 	
 	if (type == "treatment") {
 		treat <- treat[treat %in% names(records)]
+		miss <- character()
 		for (v in treat) {
 			rv <- records[,v]
 			if (any(is.na(rv))) {
-				answ[nrow(answ)+1, ] <- c("metadata", 
-					paste("missing values in treatment variable",  v, collapse=", "))
+				miss <- c(miss, v)
 			}
 			u <- stats::na.omit(unique(rv))
 			if (length(u) < 2) {
 				answ[nrow(answ)+1, ] <- c("metadata", 
 					paste("no variation in treatment variable",  v, collapse=", "))
 			}
+		}
+		if (length(miss) > 0) {
+			answ[nrow(answ)+1, ] <- c("metadata",
+				paste("missing values in treatment variable", paste(miss, collapse=", ")))
 		}
 	}
 	answ

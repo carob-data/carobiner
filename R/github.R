@@ -28,10 +28,7 @@
 			query=list(state="open", per_page=100, page=page)
 		), silent=TRUE)
 		if (inherits(req, "try-error") || httr::status_code(req) != 200) {
-			if (page == 1) {
-				return(list(ids=character(), last_pr=last_pr))
-			}
-			break
+			return(list(ids=character(), last_pr=last_pr, ok=FALSE))
 		}
 		x <- httr::content(req)
 		if (length(x) == 0 || is.null(x[[1]]$url)) {
@@ -52,14 +49,14 @@
 	for (k in i) {
 		ff <- .github_pr_files(prs[[k]]$url)
 		if (is.null(ff)) {
-			break
+			return(list(ids=character(), last_pr=last_pr, ok=FALSE))
 		}
 		ff <- grep("^scripts/.*\\.R$", ff, ignore.case=TRUE, value=TRUE)
 		ff <- grep("_functions\\.R$", ff, invert=TRUE, ignore.case=TRUE, value=TRUE)
 		ids <- c(ids, gsub("\\.r$", "", tolower(basename(ff))))
 		max_pr <- n[k]
 	}
-	list(ids=unique(gsub(" ", "", ids)), last_pr=max_pr)
+	list(ids=unique(gsub(" ", "", ids)), last_pr=max_pr, ok=TRUE)
 }
 
 
