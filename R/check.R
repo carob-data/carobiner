@@ -480,6 +480,41 @@ check_NAok_variables <- function(answ, x) {
 }
 
 
+check_long_variables <- function(longrecs, trms, answ) {
+	vnames <- unique(stats::na.omit(as.character(longrecs$variable)))
+	vnames <- vnames[nzchar(vnames)]
+	if (length(vnames) == 0) return(answ)
+	dummy <- stats::setNames(vector("list", length(vnames)), vnames)
+	answ <- rbind(answ, vocal::check_variables(dummy, trms, required=FALSE))
+	if ("value" %in% names(longrecs)) {
+		known <- vnames[vnames %in% trms$name]
+		for (v in known) {
+			vals <- longrecs$value[longrecs$variable == v]
+			if (length(vals) == 0 || all(is.na(vals))) next
+			vtype <- trms$type[match(v, trms$name)]
+			if (is.character(vals) && vtype %in% c("numeric", "integer")) {
+				num <- suppressWarnings(as.numeric(vals))
+				if (!any(is.na(num) & !is.na(vals))) {
+					vals <- if (vtype == "integer") as.integer(num) else num
+				}
+			} else if (is.character(vals) && vtype == "logical") {
+				lg <- as.logical(vals)
+				if (!any(is.na(lg) & !is.na(vals))) {
+					vals <- lg
+				}
+			}
+			# include a dummy 2nd column so vocal::check_type_range's x[, i] does not drop to a vector
+			dfv <- stats::setNames(data.frame(vals, 1, stringsAsFactors=FALSE), c(v, ".carob_dummy"))
+			answ <- rbind(answ, vocal::check_values(dfv, trms))
+			if (grepl("_date", v)) {
+				answ <- rbind(answ, vocal::check_date(dfv, v, trms))
+			}
+		}
+	}
+	answ
+}
+
+
 check_terms <- function(records=NULL, metadata=NULL, longrecs=NULL, wth=NULL, soil=NULL, group="", check="all") {
 	
 	vocal::set_vocabulary(carob_vocabulary(), quiet=TRUE)
@@ -490,6 +525,10 @@ check_terms <- function(records=NULL, metadata=NULL, longrecs=NULL, wth=NULL, so
 		return(answ)
 	}
 	recnms <- c(names(records), names(longrecs))
+	if (!is.null(longrecs) && "variable" %in% names(longrecs)) {
+		vnames <- unique(stats::na.omit(as.character(longrecs$variable)))
+		recnms <- unique(c(recnms, vnames[nzchar(vnames)]))
+	}
 
 	if (!is.null(metadata)) {
 		answ <- check_metadata(metadata, answ)
@@ -518,12 +557,8 @@ check_terms <- function(records=NULL, metadata=NULL, longrecs=NULL, wth=NULL, so
 			answ <- check_longrecs(answ, longrecs, records)
 		}
 		if ("variable" %in% names(longrecs)) {
-			vars <- get_groupvars(group)
-			trms <- vocal::accepted_variables(vars)
-			a <- vocal::check_variables(unique(longrecs$variable), trms, FALSE)
-			answ <- rbind(answ, a) 
-			## also need to check the values, by variable. 
-			## should there be different value variables for different dataytypes?
+			trms <- get_groupvars(group)
+			answ <- check_long_variables(longrecs, trms, answ)
 		}
 		answ <- check_records(answ, longrecs, group=group, check=check, dupid=FALSE)
 		answ <- find_duplicates(answ, records, longrecs)
