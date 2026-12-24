@@ -53,6 +53,21 @@ change_names <- function(x, from, to, must_have=TRUE) {
 
 
 
+pick_variable <- function(r, choices, first=FALSE) {
+	hit <- names(r)[names(r) %in% choices]
+	if (length(hit) == 0) {
+		return(rep(NA_character_, nrow(r)))
+	}
+	if ((length(hit) > 1) && (!first)) {
+		stop(paste("multiple matches:", paste(hit, collapse=", ")), call.=FALSE)
+	}
+	# the order of choices matters if first=TRUE
+	hit <- intersect(choices, hit)[1]
+	as.character(r[[hit]])
+}
+
+
+
 bindr <- function(...) {
 	d <- list(...)
 	i <- sapply(d, is.null)
