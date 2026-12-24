@@ -1,9 +1,14 @@
 # R script for "carob"
 # license: GPL (>=3)
 
-## ISSUES
-# list processing issues here so that an editor can look at them
+## NEW VARIABLES
+# list variables that are not in terminag, with their meaning and unit. Remove this block if there are none
 
+## NEW VALUES
+# list values that are not in terminag (variable name, value, meaning). Remove this block if there are none
+
+## DUPLICATE
+# name the other dataset if the same (or overlapping) data were already processed. Remove this block if not applicable
 
 carob_script <- function(path) {
 
@@ -16,14 +21,30 @@ _description_
 ## when done, remove all the default comments, such as this one, from the script
 ## only keep the comments you added that are specific to this dataset
 
+## unresolved problems that need human judgment, one short line for each. Remove "issues" if there are none
+issues <- "
+	____
+"
+
+## what was done to process the data, one short line for each. Include variables that are missing, and what 
+## was not processed (and why). Remove "notes" if there are none
+notes <- "
+	____
+	NOT PROCESSED
+	____
+"
+
 	uri <- "_uri_"
 	group <- "_group_"
 	ff  <- carobiner::get_data(uri, path, group)
 
 
+# change the major and minor versions if you see a warning
 	meta <- carobiner::get_metadata(uri, path, group, major=_major_, minor=_minor_,
 		# include the data provider and/or all institutes listed as authors (if any)
 		data_organization = "_dataorg_",
+		# if there is a paper, include the paper's doi here (NA, never "", if there is none)
+		# also add a RIS file in the references folder (with matching doi)
 		publication = _pub_,
 		project = NA,
 		# if available report the experimental or survey design
@@ -34,22 +55,21 @@ _description_
 		
 		# treatment_vars has semi-colon separated variable names that represent the
 		# treatments if the data is from an experiment. E.g. "N_fertilizer;P_fertilizer;K_fertilizer"
-		treatment_vars = "",
+		# use "none" for surveys and soil_samples
+		treatment_vars = "____",
 		
 		# response variables of interest such as yield, fwy_residue, disease incidence, etc. Do not include variables
 		# that describe management for all treatments or other observations that were not related to the aim of 
 		# the trial (e.g. the presence of a disease).
-		response_vars = "", 
+		response_vars = "____",
 
-		# notes for the end-user
-		notes = "",
-
-		carob_contributor = "Your Name",
+		# your name. Must be a real person; AI agents leave this NA for the human author to fill in
+		carob_contributor = NA,
+		# the AI model and version, if one was used
+		carob_LLM = NA,
 		carob_date = "_today_",
 		# The percentage of relevant variables that have been standardized (between 0 and 100%) 
-		carob_completion = 0,	
-		# The number of hours spent creating this script
-		carob_effort = -1
+		carob_completion = 0
 	)
 	
 
@@ -58,11 +78,15 @@ _filename_
 _read_
 
 ## select the variables of interest and assign them to the correct name
+## make sure that names are normalized (proper capitalization, spelling, no additional white space).
+## you can use carobiner::fix_name()
+## first use "location", then use "site"
 
 _replacements_
 
 ## separate individual trials. For example trials in different locations or years. 
-## do _not_ separate by treatments within a trial. For a survey, each row gets a unique trial_id
+## do _not_ separate by treatments within a trial. For a survey, it depends on how the data
+## were collected (e.g. by household, field, location and season, or row)
 	d$trial_id <- as.character(as.integer(as.factor( ____ )))
 	
 ## about the data (TRUE/FALSE)
@@ -97,7 +121,7 @@ _replacements_
    d$S_fertilizer <- 
    d$lime <- 
 ## normalize names 
-   d$fertlizer_type <- 
+   d$fertilizer_type <- 
 
 ## for legumes   
    d$inoculated <- TRUE or FALSE
@@ -109,21 +133,21 @@ _replacements_
 
 ### Yield
 
-	yield <- r$yield_tonha * 1000
+	d$yield <- r$yield_tonha * 1000
 	#what plant part does yield refer to?
 	d$yield_part <- "tubers"
 	d$yield_moisture <- r$moisture * 100
 
-#NOTE: yield is the _fresh weight_ production (kg/ha) of the "yield_part 
+#NOTE: yield is the _fresh weight_ production (kg/ha) of the "yield_part" 
 # Also record fresh and/or dry weight production of other organs (or "residue" or "total")
 # if the data allow for that 
 
 	d$fwy_storage <- r$yield_tonha * 1000
 	d$dmy_storage <- (1-r$moisture) * r$yield_tonha * 1000
-	d$dmy_totat <- r$dry_biomass
+	d$dmy_total <- r$dry_biomass
 	
-# all scripts must end like this
-	carobiner::write_files(path, meta, d)
+# all scripts must end like this (leave out issues and/or notes if you did not define them)
+	carobiner::write_files(path, meta, d, issues=issues, notes=notes)
 }
 
 ## now test your function in a _clean_ R environment (no packages loaded, no other objects available)
