@@ -33,9 +33,7 @@
 
 
 .carob_drop_unpublished_compiled <- function(path) {
-	ffR <- list.files(file.path(path, "scripts"), pattern = "\\.R$", recursive = TRUE, full.names = TRUE)
-	ffR <- ffR[!grepl(.carob_skip_script_re, ffR)]
-	keep <- tolower(gsub("\\.R$", "", basename(ffR)))
+	keep <- .carob_finished_ids(path)
 	for (kind in c("clean", "messages", "evaluation")) {
 		base <- file.path(path, "data", kind)
 		if (!dir.exists(base)) next

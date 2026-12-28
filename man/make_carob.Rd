@@ -16,7 +16,7 @@ Make the Carob database.
 
 \code{process_carob} runs all the Carob scripts. 
 
-\code{compile_carob} combineds all the standardized data by "group" and saves these to "<path>/data/compiled")
+\code{compile_carob} combines all the standardized individual datasets ("tier 1") by "group" ("tier 2") and saves these to "<path>/data/compiled". See \code{\link{make_tier3}} to combine these further ("tier 3")
 
 \code{make_carob} is a convenience function that first runs \code{process_carob} and then runs \code{compile_carob} 
 }
@@ -47,5 +47,17 @@ make_carob(path, group="", quiet=FALSE, check="all", report=FALSE, combine=FALSE
 
 \value{
 none. Used for the side effect of creating files.
+}
+
+\section{Duplicates between datasets}{
+Records that are in more than one dataset are identified with two variables that hold one or more \code{dataset_id}s, separated by ";". Variable \code{duplicate_of} is used for a copy that can be dropped; it has the dataset(s) with the preferred copy. Variable \code{duplicate_in} is used for the preferred copy; it has the dataset(s) with the other copies. The logical variable \code{duplicate_keep} is \code{TRUE} for a copy that should be kept, such as a control plot that is shared by several trials, so that each experiment is complete.
+
+\code{compile_carob} drops the records with \code{duplicate_of}, and the long records that belong to them, but only if a dataset with the preferred copy is available. That is, if it has a finished script (not in "_todo", "_rejected", etc.) and records in "<path>/data/clean", in any group. The preferred copy can thus be in the compiled file of another group. In the files with only CC licensed data, a record is kept if the preferred copy does not have a CC license. If \code{cache=TRUE}, a group is also compiled again if a dataset with the preferred copy has become available, or is no longer available.
+
+Records for which \code{duplicate_keep} is \code{TRUE} are never dropped. They keep their \code{duplicate_of} value in the compiled data, such that they can be removed if that is needed for an analysis.
+
+There is a message with the number of records that were dropped and kept, and for pairs of datasets that are not in sync. That is, if only one of the two is marked, or if the number of marked records or their yields are different. 
+
+There is also a message if all records of a dataset are dropped, because its script can then be moved to "_rejected". That is not done automatically. This message is also shown if the group did not need to be compiled again.
 }
 

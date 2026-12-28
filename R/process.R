@@ -116,6 +116,8 @@ sort_by_terms <- function(x, type, group, keep_extra=FALSE) {
 		#vars <- get_groupvars(group)
 		#trms <- vocal::accepted_variables(vars)
 		trms <- vocal::accepted_variables()$name
+		# needed to drop duplicates, also if the vocabulary does not have these yet
+		trms <- c(trms, "duplicate_of", "duplicate_in", "duplicate_keep")
 	}
 	known <- unique(trms[trms %in% names(x)])
 	if (keep_extra) {
@@ -268,6 +270,8 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 	}
 	
 	fgrp <- dirname(fff)
+	dupinfo <- .get_duplicates_info(path)
+	compiled <- NULL
 
 	for (grp in grps) {
 
@@ -278,10 +282,16 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 		if (file.exists(outft) && cache) {
 			ft <- file.info(outft)$mtime
 			fftime <- file.info(ff)$mtime
-			if (all(fftime < ft)) next
+			if (all(fftime < ft)) {
+				# also recompile if the availability of the preferred copy of a duplicate has changed
+				fcomp <- file.path(path, "data", "compiled", paste0("carob", wgroup, c(".csv", "-cc.csv")))
+				if (.duplicates_up_to_date(fcomp[1], grp, dupinfo) && 
+					(!split_license || .duplicates_up_to_date(fcomp[2], grp, dupinfo, cc=TRUE))) next
+			}
 		}
 
 		print(grp)
+		compiled <- c(compiled, grp)
 
 		mi <- grepl("_meta\\.csv$", ff)
 		li <- grepl("_long\\.csv$", ff)
@@ -323,7 +333,10 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 		data.table::fwrite(gterms, outft, row.names=FALSE)
 		if (split_license) {
 			xx <- x[grepl("CC|ETALAB", x[,"license"]), ]
-			yy <- .drop_all_na(y[y$dataset_id %in% xx[, "dataset_id"], ])
+			# the preferred copy of a duplicate must also have a CC license
+			dd <- .drop_duplicates(y[y$dataset_id %in% xx[, "dataset_id"], ], z[z$dataset_id %in% xx[, "dataset_id"], ], dupinfo, cc=TRUE, quiet=TRUE)
+			yy <- .drop_all_na(dd$wide)
+			zz <- .drop_all_na(dd$long)
 
 			if (have_warnings) wwrn <- wrn[wrn$dataset_id %in% xx[, "dataset_id"], ]
 			if (nrow(xx) > 0) {
@@ -339,13 +352,12 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 					outwf <- NULL
 				}
 				
-				outlf <- NULL
-				if (!is.null(z) && nrow(z) > 0) {
-					zz <- .drop_all_na(z[z$dataset_id %in% xx[, "dataset_id"], ])
-					if (nrow(zz) > 0) {
-						outlf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_long-cc.csv"))
-						data.table::fwrite(zz, outlf, row.names=FALSE)
-					}
+				outlf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_long-cc.csv"))
+				if (!is.null(zz) && nrow(zz) > 0) {
+					data.table::fwrite(zz, outlf, row.names=FALSE)
+				} else {
+					if (file.exists(outlf)) file.remove(outlf)
+					outlf <- NULL
 				}
 				outwthf <- NULL
 				if (!is.null(w) && nrow(w) > 0) {
@@ -379,6 +391,9 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 				}
 			}
 		}
+		dd <- .drop_duplicates(y, z, dupinfo)
+		y <- dd$wide
+		z <- dd$long
 		if (have_warnings) {
 			outwf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_warnings.csv"))
 			data.table::fwrite(wrn, outwf, row.names=FALSE)
@@ -389,10 +404,11 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 		data.table::fwrite(x, outmf, row.names=FALSE)
 		outff <- file.path(path, "data", "compiled", paste0("carob", wgroup, ".csv"))
 		data.table::fwrite(y, outff, row.names=FALSE)
+		outlf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_long.csv"))
 		if (!is.null(z) && nrow(z) > 0) {
-			outlf <- file.path(path, "data", "compiled", paste0("carob", wgroup, "_long.csv"))
 			data.table::fwrite(z, outlf, row.names=FALSE)
 		} else {
+			if (file.exists(outlf)) file.remove(outlf)
 			outlf <- NULL
 		}
 		if (!is.null(w) && nrow(w) > 0) {
@@ -421,6 +437,10 @@ compile_carob <- function(path, group="", split_license=FALSE, zip=FALSE, excel=
 		ret <- c(ret, outmf, outff)
 		utils::flush.console()
 	}
+	if (!is.null(compiled)) {
+		.check_duplicate_marks(path, compiled, dupinfo)
+	}
+	.check_full_duplicates(path, grps, dupinfo)
 	ret
 }
 
