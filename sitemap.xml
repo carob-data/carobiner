@@ -12,6 +12,7 @@
 <url><loc>/reference/dms_to_dd.html</loc></url>
 <url><loc>/reference/draft.html</loc></url>
 <url><loc>/reference/eng_months_to_nr.html</loc></url>
+<url><loc>/reference/enrich.html</loc></url>
 <url><loc>/reference/find_outliers.html</loc></url>
 <url><loc>/reference/fix_name.html</loc></url>
 <url><loc>/reference/geocode.html</loc></url>
@@ -24,7 +25,7 @@
 <url><loc>/reference/is_excel.html</loc></url>
 <url><loc>/reference/make_carob.html</loc></url>
 <url><loc>/reference/make_report.html</loc></url>
-<url><loc>/reference/make_tier2.html</loc></url>
+<url><loc>/reference/make_tier3.html</loc></url>
 <url><loc>/reference/on_github.html</loc></url>
 <url><loc>/reference/parse_dates.html</loc></url>
 <url><loc>/reference/pick_variable.html</loc></url>
