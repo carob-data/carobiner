@@ -9,7 +9,7 @@
 #   duplicate_keep: TRUE for a copy (duplicate_of) that should not be dropped, to keep an experiment complete
 
 
-# datasets with a finished script (that is, not in _todo, _rejected, etc.); lower case
+# datasets with a finished script (that is, not in _todo, _rejected, _duplicates, etc.); lower case
 .carob_finished_ids <- function(path) {
 	ff <- list.files(file.path(path, "scripts"), pattern="\\.R$", recursive=TRUE, full.names=TRUE)
 	ff <- ff[!grepl(.carob_skip_script_re, ff)]
@@ -202,7 +202,7 @@
 }
 
 
-# Are there datasets of which all records are dropped? The script of such a dataset can be moved to _rejected
+# Are there datasets of which all records are dropped? The script of such a dataset can be moved to _duplicates
 .check_full_duplicates <- function(path, groups, info) {
 	x <- info$marks
 	x <- x[(x$group %in% groups) & !is.na(x$duplicate_of), ]
@@ -222,7 +222,7 @@
 		other <- unique(.duplicate_marks(d, "duplicate_of")$other)
 		other <- other[tolower(other) %in% info$available]
 		txt <- paste0("  ", id, " (", d$group[1], "): all ", nrow(d), " record(s) are also in ", 
-			paste(other, collapse=", "), ". The script can be moved to _rejected")
+			paste(other, collapse=", "), ". The script can be moved to _duplicates")
 		
 		long <- get_names(id, "_long")
 		if (length(long) > 0) {

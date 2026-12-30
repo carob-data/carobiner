@@ -1,6 +1,6 @@
 
 
-.carob_skip_script_re <- "/(_pending|_draft|_rejected|_AI|_todo)/"
+.carob_skip_script_re <- "/(_pending|_draft|_rejected|_duplicates|_AI|_todo)/"
 
 
 .carob_unpublished_script <- function(path, id) {
@@ -83,7 +83,7 @@ write_files <- function(path=NULL, metadata, wide, long=NULL, wth=NULL, var_meta
 		to_mem <- TRUE
 	}
 
-	# Scripts under _todo/_draft/_rejected/_pending/_AI must not write compiled output.
+	# Scripts under _todo/_draft/_rejected/_duplicates/_pending/_AI must not write compiled output.
 	unpublished <- !to_mem && .carob_unpublished_script(path, cleanuri)
 
 	if (!to_mem) {

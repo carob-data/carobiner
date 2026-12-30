@@ -27,7 +27,7 @@ data.frame with columns:
   \item{\code{file}: script path under the repository
     (e.g. \code{scripts/agronomy/doi_10.21223_HMMWZH.R}), or empty if not found}
   \item{\code{note}: \code{""}, \code{"to be completed"}, \code{"REJECTED"},
-    \code{"not found"}, or \code{"not a valid URI"}}
+    \code{"DUPLICATE"}, \code{"not found"}, or \code{"not a valid URI"}}
 }
 
 When \code{uri} is supplied, one row is returned per input value (order and
