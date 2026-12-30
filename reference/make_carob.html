@@ -21,7 +21,7 @@ make_carob is a convenience function that first runs process_carob and then runs
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">carobiner</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.7-33</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.7-34</span>
       </span>
     </div>
 
@@ -108,10 +108,10 @@ make_carob is a convenience function that first runs process_carob and then runs
     <div id="duplicates-between-datasets">
     <h2>Duplicates between datasets</h2>
     <p>Records that are in more than one dataset are identified with two variables that hold one or more <code>dataset_id</code>s, separated by ";". Variable <code>duplicate_of</code> is used for a copy that can be dropped; it has the dataset(s) with the preferred copy. Variable <code>duplicate_in</code> is used for the preferred copy; it has the dataset(s) with the other copies. The logical variable <code>duplicate_keep</code> is <code>TRUE</code> for a copy that should be kept, such as a control plot that is shared by several trials, so that each experiment is complete.</p>
-<p><code>compile_carob</code> drops the records with <code>duplicate_of</code>, and the long records that belong to them, but only if a dataset with the preferred copy is available. That is, if it has a finished script (not in "_todo", "_rejected", etc.) and records in "&lt;path&gt;/data/clean", in any group. The preferred copy can thus be in the compiled file of another group. In the files with only CC licensed data, a record is kept if the preferred copy does not have a CC license. If <code>cache=TRUE</code>, a group is also compiled again if a dataset with the preferred copy has become available, or is no longer available.</p>
+<p><code>compile_carob</code> drops the records with <code>duplicate_of</code>, and the long records that belong to them, but only if a dataset with the preferred copy is available. That is, if it has a finished script (not in "_todo", "_rejected", "_duplicates", etc.) and records in "&lt;path&gt;/data/clean", in any group. The preferred copy can thus be in the compiled file of another group. In the files with only CC licensed data, a record is kept if the preferred copy does not have a CC license. If <code>cache=TRUE</code>, a group is also compiled again if a dataset with the preferred copy has become available, or is no longer available.</p>
 <p>Records for which <code>duplicate_keep</code> is <code>TRUE</code> are never dropped. They keep their <code>duplicate_of</code> value in the compiled data, such that they can be removed if that is needed for an analysis.</p>
 <p>There is a message with the number of records that were dropped and kept, and for pairs of datasets that are not in sync. That is, if only one of the two is marked, or if the number of marked records or their yields are different.</p>
-<p>There is also a message if all records of a dataset are dropped, because its script can then be moved to "_rejected". That is not done automatically. This message is also shown if the group did not need to be compiled again.</p>
+<p>There is also a message if all records of a dataset are dropped, because its script can then be moved to "_duplicates". That is not done automatically. This message is also shown if the group did not need to be compiled again.</p>
     </div>
 
   </div>
